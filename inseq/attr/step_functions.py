@@ -112,7 +112,8 @@ def crossentropy_fn(args: StepFunctionArgs) -> SingleScorePerStepTensor:
     See: https://github.com/ZurichNLP/nmtscore/blob/master/src/nmtscore/models/m2m100.py#L99.
     """
     logits = args.attribution_model.output2logits(args.forward_output)
-    return F.cross_entropy(logits, args.target_ids.to(logits.device), reduction="none").squeeze(-1)
+    # target_ids is squeezed to a 0-dim tensor when batch_size == 1, so flatten it to (batch_size,)
+    return F.cross_entropy(logits, args.target_ids.reshape(-1).to(logits.device), reduction="none")
 
 
 def perplexity_fn(args: StepFunctionArgs) -> SingleScorePerStepTensor:
