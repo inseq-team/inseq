@@ -26,6 +26,24 @@ def test_save_load_attribution(tmp_path, saliency_mt_model):
     assert out == loaded_out
 
 
+def test_save_load_attribution_step_attributions(tmp_path, saliency_gpt2_model_tiny):
+    out_path = tmp_path / "tmp_attr.json"
+    out = saliency_gpt2_model_tiny.attribute(
+        "Hello ciao, how are",
+        generated_texts="Hello ciao, how are you doing",
+        step_scores=["probability"],
+        output_step_attributions=True,
+        show_progress=False,
+    )
+    out.save(out_path)
+    loaded_out = FeatureAttributionOutput.load(out_path)
+    assert len(loaded_out.step_attributions) == len(out.step_attributions)
+    for saved, original in zip(loaded_out.step_attributions, out.step_attributions, strict=True):
+        assert torch.equal(saved.target_attributions, original.target_attributions)
+        assert torch.equal(saved.step_scores["probability"], original.step_scores["probability"])
+    assert out == loaded_out
+
+
 def test_save_load_attribution_split(tmp_path, saliency_mt_model):
     out_path = tmp_path / "tmp_attr.json"
     out = saliency_mt_model.attribute(["This is a test.", "sequence number two"], device="cpu", show_progress=False)

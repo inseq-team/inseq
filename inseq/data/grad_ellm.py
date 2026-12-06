@@ -94,9 +94,3 @@ class GradELLMSequenceOutput(FeatureAttributionSequenceOutput):
 @dataclass(eq=False, repr=False)
 class GradELLMStepOutput(FeatureAttributionStepOutput):
     _sequence_cls: type[FeatureAttributionSequenceOutput] = GradELLMSequenceOutput
-
-    def _recover_from_safetensors(self):
-        # Inseq 0.7 serializes steps as NumPy arrays, but its loader calls this
-        # method on both step and sequence outputs. Steps have no safetensor
-        # payload: restore their NumPy arrays using the standard wrapper API.
-        return self.torch()

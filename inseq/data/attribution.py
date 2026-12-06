@@ -744,6 +744,43 @@ class FeatureAttributionStepOutput(TensorWrapper):
     def get_sequence_cls(self, **kwargs):
         return self._sequence_cls(**kwargs)
 
+    def _convert_to_safetensors(self, scores_precision: ScorePrecision = "float32"):
+        """Converts the tensor attributes in place to b64-encodable safetensors, as done for sequence outputs."""
+        for name in ("source_attributions", "target_attributions"):
+            if getattr(self, name) is not None:
+                setattr(
+                    self,
+                    name,
+                    convert_to_safetensor(getattr(self, name).contiguous(), scores_precision=scores_precision),
+                )
+        for name in ("step_scores", "sequence_scores"):
+            setattr(
+                self,
+                name,
+                {
+                    k: convert_to_safetensor(v.contiguous(), scores_precision=scores_precision)
+                    for k, v in getattr(self, name).items()
+                },
+            )
+        return self
+
+    def _recover_from_safetensors(self):
+        """Converts tensor attributes in place from b64-encoded safetensors back to torch tensors."""
+        # Files saved before steps were serialized as safetensors hold plain arrays instead.
+        if not isinstance(
+            self.source_attributions if self.source_attributions is not None else self.target_attributions,
+            (str, bytes),
+        ):
+            return self.torch()
+        for name in ("source_attributions", "target_attributions"):
+            if getattr(self, name) is not None:
+                setattr(self, name, convert_from_safetensor(base64.b64decode(getattr(self, name))))
+        for name in ("step_scores", "sequence_scores"):
+            setattr(
+                self, name, {k: convert_from_safetensor(base64.b64decode(v)) for k, v in getattr(self, name).items()}
+            )
+        return self
+
     def remap_from_filtered(
         self,
         target_attention_mask: TargetIdsTensor,
@@ -948,6 +985,11 @@ class FeatureAttributionOutput:
                 seq._convert_to_safetensors(scores_precision=scores_precision)
                 for seq in self_out.sequence_attributions
             ]
+            if self_out.step_attributions is not None:
+                self_out.step_attributions = [
+                    step._convert_to_safetensors(scores_precision=scores_precision)
+                    for step in self_out.step_attributions
+                ]
             save_outs.append(self_out)
             paths.append(path)
         for attr_out, path_out in zip(save_outs, paths, strict=False):
