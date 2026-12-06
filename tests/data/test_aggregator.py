@@ -223,3 +223,24 @@ def test_slice_aggregator_encoder_decoder(saliency_mt_model: HuggingfaceEncoderD
     # Slice with __getitem__
     out_sliced_getitem = out[1:4]
     assert out_sliced == out_sliced_getitem
+
+
+def test_slice_aggregator_unspecified_spans():
+    # Spans that are not specified default to no slicing instead of raising a TypeError.
+    mt_model = inseq.load_model("hf-internal-testing/tiny-random-t5", "saliency")
+    out = mt_model.attribute(
+        "Hello ciao, how are you doing today?", generated_texts="Hola amigo mio querido", show_progress=False
+    )[0]
+    out_sliced = out.aggregate("slices", target_spans=(1, 4))
+    assert out_sliced.source == out.source
+    assert torch.equal(out_sliced.source_attributions, out.source_attributions)
+    assert out_sliced == out.aggregate("slices", source_spans=(0, len(out.source)), target_spans=(1, 4))
+
+    gpt_model = inseq.load_model("hf-internal-testing/tiny-random-GPT2LMHeadModel", "saliency")
+    out = gpt_model.attribute(
+        "Hello ciao, how are", generated_texts="Hello ciao, how are you doing", show_progress=False
+    )[0]
+    out_sliced = out.aggregate("slices")
+    assert out_sliced.target == out.target
+    assert out_sliced.attr_pos_start == out.attr_pos_start
+    assert torch.equal(out_sliced.target_attributions.nan_to_num(), out.target_attributions.nan_to_num())
