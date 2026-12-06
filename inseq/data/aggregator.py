@@ -988,13 +988,18 @@ class SliceAggregator(ContiguousSpanAggregator):
         source_spans = cls.format_spans(source_spans)
         target_spans = cls.format_spans(target_spans)
 
+        # Unspecified spans default to no slicing
         if attr.source_attributions is None:
+            if target_spans is None:
+                target_spans = [(0, attr.attr_pos_start)]
             if source_spans is not None:
-                logger.warn(
+                logger.warning(
                     "Source spans are specified but no source scores are given for decoder-only models. "
                     "Ignoring source spans and using target spans instead."
                 )
             source_spans = [(s[0], min(s[1], attr.attr_pos_start)) for s in target_spans]
+        elif source_spans is None:
+            source_spans = [(0, len(attr.source))]
 
         # Generated tokens are always included in the slices to preserve the output scores
         is_gen_added = False
