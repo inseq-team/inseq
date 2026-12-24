@@ -64,4 +64,4 @@ def test_crossentropy_nlll_equivalence(m2m100_model, encoder_decoder_batches):
         nlll = torch.nn.functional.nll_loss(
             torch.log(torch.softmax(logits, dim=-1)), next_batch.targets.encoding.input_ids[:, -1]
         )
-        assert cross_entropy == pytest.approx(nlll, abs=1e-3)
+        assert cross_entropy.item() == pytest.approx(nlll.item(), abs=1e-3)
