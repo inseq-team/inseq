@@ -173,12 +173,12 @@ class FeatureAttributionSequenceOutput(TensorWrapper, AggregableMixin):
     def __post_init__(self):
         if self._dict_aggregate_fn is None:
             self._dict_aggregate_fn = {}
-        default_aggregate_fn = DEFAULT_ATTRIBUTION_AGGREGATE_DICT
+        default_aggregate_fn = deepcopy(DEFAULT_ATTRIBUTION_AGGREGATE_DICT)
         default_aggregate_fn.update(self._dict_aggregate_fn)
         self._dict_aggregate_fn = default_aggregate_fn
         if self._attribution_dim_names is None:
             self._attribution_dim_names = {}
-        default_dim_names = DEFAULT_ATTRIBUTION_DIM_NAMES
+        default_dim_names = deepcopy(DEFAULT_ATTRIBUTION_DIM_NAMES)
         default_dim_names.update(self._attribution_dim_names)
         self._attribution_dim_names = default_dim_names
         if self._aggregator is None:

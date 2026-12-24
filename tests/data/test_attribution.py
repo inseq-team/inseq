@@ -1,10 +1,16 @@
+from copy import deepcopy
 from unittest.mock import MagicMock
 
 import torch
 from pytest import fixture
 
 from inseq import FeatureAttributionOutput, load_model
-from inseq.data.attribution import FeatureAttributionSequenceOutput
+from inseq.data.aggregation_functions import DEFAULT_ATTRIBUTION_AGGREGATE_DICT
+from inseq.data.attribution import (
+    DEFAULT_ATTRIBUTION_DIM_NAMES,
+    FeatureAttributionSequenceOutput,
+    GranularFeatureAttributionSequenceOutput,
+)
 from inseq.utils.typing import TokenWithId
 
 
@@ -88,6 +94,34 @@ def test_get_scores_dicts_decoder_only(saliency_gpt2_model_tiny):
     assert len(dicts) == 2
     assert isinstance(dicts[0], dict) and isinstance(dicts[1], dict)
     assert "source_attributions" in dicts[0] and "target_attributions" in dicts[0] and "step_scores" in dicts[0]
+
+
+def test_sequence_output_does_not_modify_global_defaults():
+    aggregate_fn_before = deepcopy(DEFAULT_ATTRIBUTION_AGGREGATE_DICT)
+    dim_names_before = deepcopy(DEFAULT_ATTRIBUTION_DIM_NAMES)
+    source = [TokenWithId("a", 0), TokenWithId("b", 1)]
+    target = [TokenWithId("x", 0), TokenWithId("y", 1)]
+    attributions = torch.tensor([[[1.0, -3.0], [1.0, -3.0]], [[1.0, -3.0], [1.0, -3.0]]])
+    GranularFeatureAttributionSequenceOutput(
+        source=source,
+        target=target,
+        source_attributions=attributions.clone(),
+        step_scores={},
+        sequence_scores={},
+        _attribution_dim_names={"source_attributions": {0: "Custom"}},
+    )
+    assert DEFAULT_ATTRIBUTION_AGGREGATE_DICT == aggregate_fn_before
+    assert DEFAULT_ATTRIBUTION_DIM_NAMES == dim_names_before
+
+    # Outputs created afterwards must still use the default mean aggregation
+    out = FeatureAttributionSequenceOutput(
+        source=source,
+        target=target,
+        source_attributions=attributions.clone(),
+        step_scores={},
+        sequence_scores={},
+    )
+    assert torch.allclose(out.aggregate().source_attributions, torch.full((2, 2), -0.5))
 
 
 def test_decode_tokens_byte_level_tokenizer():
